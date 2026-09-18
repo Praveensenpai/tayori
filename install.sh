@@ -121,5 +121,37 @@ if [ -d "${GEMINI_SKILLS}" ]; then
     echo -e "  \033[1;32m✔\033[0m Installed tayori skill into ${GEMINI_SKILLS}/tayori"
 fi
 
+# 6. Interactive Bot Setup & Verification
+if [ "${TAYORI_NO_CONFIG:-0}" != "1" ]; then
+    TTY_DEV=""
+    if [ -t 0 ]; then
+        TTY_DEV="/dev/stdin"
+    elif [ -r /dev/tty ]; then
+        TTY_DEV="/dev/tty"
+    fi
+
+    if [ -n "${TTY_DEV}" ]; then
+        CONFIG_FILE="${HOME}/.config/tayori/config.toml"
+        echo ""
+        if [ -f "${CONFIG_FILE}" ] && grep -q 'bot_token' "${CONFIG_FILE}" 2>/dev/null; then
+            echo -e "  \033[1;32m✔\033[0m Found existing Tayori configuration at ${CONFIG_FILE}"
+            read -r -p "  Do you want to reconfigure Telegram bot settings? [y/N] " RECONFIG < "${TTY_DEV}" || RECONFIG="n"
+            if [[ "${RECONFIG}" =~ ^[Yy]$ ]]; then
+                "${INSTALL_DIR}/tayori" config < "${TTY_DEV}"
+            fi
+        else
+            echo -e "\033[1;36m==>\033[0m \033[1mInitial Telegram Configuration\033[0m"
+            echo "  Tayori needs a Telegram Bot Token and Chat ID to send notifications."
+            read -r -p "  Would you like to configure Tayori now? [Y/n] " DO_CONFIG < "${TTY_DEV}" || DO_CONFIG="y"
+            if [[ -z "${DO_CONFIG}" || "${DO_CONFIG}" =~ ^[Yy]$ ]]; then
+                "${INSTALL_DIR}/tayori" config < "${TTY_DEV}"
+            else
+                echo -e "  \033[1;33mℹ Skipping setup. Run 'tayori config' anytime to configure.\033[0m"
+            fi
+        fi
+    fi
+fi
+
 echo -e "\n\033[1;32m✨ 便り (Tayori) installation complete!\033[0m"
 echo -e "Run \033[1mtayori --help\033[0m to explore commands.\n"
+

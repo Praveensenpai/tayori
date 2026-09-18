@@ -88,6 +88,23 @@ pub enum Commands {
     InstallHooks,
     /// Send audio dub stripping event notification
     AudioStrip(AudioStripArgs),
+    /// Interactively or automatically configure Telegram bot credentials
+    Config(ConfigArgs),
+}
+
+#[derive(Args, Debug, Clone, Default)]
+pub struct ConfigArgs {
+    /// Telegram bot token (skips prompt if provided)
+    #[arg(long)]
+    pub token: Option<String>,
+
+    /// Telegram target chat ID (skips detection if provided)
+    #[arg(long)]
+    pub chat_id: Option<String>,
+
+    /// Skip dispatching test verification message
+    #[arg(long)]
+    pub no_test: bool,
 }
 
 #[derive(Args, Debug, Clone)]

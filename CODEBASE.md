@@ -71,11 +71,15 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### Infrastructure Layer (`src/infra/`)
 
-#### `src/infra/telegram.rs` (Role: Telegram API Client & Card Formatter, Lines: ~105)
-- **Responsibility**: HTML entity escaping and message formatting.
+#### `src/infra/telegram.rs` (Role: Telegram API Client & Card Formatter, Lines: ~280)
+- **Responsibility**: HTML entity escaping, message formatting, bot token validation (`getMe`), and chat ID auto-detection (`getUpdates`).
+- **Types**: `pub struct BotInfo { id, is_bot, first_name, username }`, `pub struct DetectedChat { id, display_name, username, chat_type }`
 - **Public Functions**:
   - `pub fn escape_html(input: &str) -> String`
   - `pub fn format_card(card: &CardPayload) -> String`
+  - `pub fn verify_bot_token(token: &str) -> Result<BotInfo>`
+  - `pub fn fetch_latest_chat(token: &str) -> Result<Option<DetectedChat>>`
+  - `pub fn send_verification_card(config: &TayoriConfig, bot_username: &str) -> Result<()>`
   - `pub fn send_telegram_raw(client: &Client, token: &str, chat_id: &str, text: &str) -> Result<()>`
   - `pub fn send_alert(config: &TayoriConfig, text: &str) -> Result<()>`
   - `pub fn send_card(config: &TayoriConfig, card: &CardPayload) -> Result<()>`
@@ -109,7 +113,7 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### AI & Agent Integration (`src/ai.rs`)
 
-#### `src/ai.rs` (Role: AI Agent Formatter & Stdin Pipe, Lines: ~95)
+#### `src/ai.rs` (Role: AI Agent Formatter & Stdin Pipe, Lines: ~105)
 - **Responsibility**: Formats specialized cards for agent approval (`ask`), task completion (`done`), and piped stdin (`pipe`).
 - **Public Functions**:
   - `pub fn ask(config: &TayoriConfig, question: &str, title: Option<&str>) -> Result<()>`
@@ -119,8 +123,13 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### CLI Subsystem (`src/cli/`)
 
-#### `src/cli/args.rs` (Role: Clap CLI Definitions, Lines: ~115)
-- **Responsibility**: Declares `Cli` parser and `Commands` enum (`Ask`, `Done`, `Alert`, `Send`, `Pipe`, `Boot`, `Login`, `Power`, `BatteryWatch`, `Serve`, `InstallHooks`, `AudioStrip`).
+#### `src/cli/args.rs` (Role: Clap CLI Definitions, Lines: ~140)
+- **Responsibility**: Declares `Cli` parser and `Commands` enum (`Ask`, `Done`, `Alert`, `Send`, `Pipe`, `Boot`, `Login`, `Power`, `BatteryWatch`, `Serve`, `InstallHooks`, `AudioStrip`, `Config`).
+- **Types**: `pub struct ConfigArgs { token, chat_id, no_test }`.
+
+#### `src/cli/wizard.rs` (Role: Interactive Setup Wizard, Lines: ~245)
+- **Responsibility**: Guides user through bot token verification via `getMe`, interactive message polling for Chat ID via `getUpdates`, test card dispatch, and saving configuration.
+- **Public Functions**: `pub fn run_wizard(args: ConfigArgs) -> Result<(), Box<dyn std::error::Error>>`.
 
 ## 4. Execution Lifecycle Trace
 1. CLI entrypoint invokes `main()`.

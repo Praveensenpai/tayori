@@ -63,10 +63,16 @@ An ultra-lightweight, zero-dependency, pure-Rust Telegram notification utility a
 
 ### 🪄 One-Liner Magic (Recommended)
 
-Install `tayori` in seconds with automatic architecture detection (`x86_64` & `aarch64`) and optional Karakuri skill integration:
+Install `tayori` in seconds. The installer automatically detects your architecture (`x86_64` & `aarch64`), installs optional agent skills, and launches the interactive Telegram setup wizard to verify bot connectivity:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/tayori/main/install.sh | bash
+```
+
+To configure, re-authenticate, or test your bot credentials anytime, run:
+
+```bash
+tayori config
 ```
 
 <br>
@@ -146,13 +152,21 @@ tayori serve --port 9119
 
 # Install systemd boot units and PAM hooks
 tayori install-hooks
+
+# Interactive Telegram setup wizard
+tayori config
+
+# Non-interactive configuration with test dispatch
+tayori config --token "BOT_TOKEN" --chat-id "CHAT_ID"
 ```
 
 ---
 
 ## ⚙️ Configuration
 
-`tayori` resolves credentials through a priority cascade:
+`tayori` provides an interactive setup wizard (`tayori config`) that validates your token with Telegram, auto-detects your Chat ID when you send a message, and delivers a verification card.
+
+Configuration cascade order:
 
 1. **CLI Flags**: `--token <TOKEN>` and `--chat-id <ID>`
 2. **Environment Variables**:
@@ -165,7 +179,8 @@ tayori install-hooks
    chat_id = "987654321"
    session_cooldown_mins = 30
    ```
-4. **Fallback Config**: Automatically inspects `~/.config/ryoiki/config.toml` for seamless plug-and-play migration.
+4. **Interactive Setup Wizard**: Run `tayori config` to auto-generate this file.
+5. **Fallback Config**: Automatically inspects `~/.config/ryoiki/config.toml` for seamless plug-and-play migration.
 
 ---
 

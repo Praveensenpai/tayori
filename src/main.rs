@@ -26,6 +26,10 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         config.chat_id = c;
     }
 
+    if let Commands::Config(args) = cli.command {
+        return tayori::cli::wizard::run_wizard(args);
+    }
+
     if let Commands::InstallHooks = cli.command {
         let exe = std::env::current_exe()?;
         infra::hooks::install_hooks(&exe);
@@ -109,7 +113,10 @@ fn handle_message_command(
         Commands::AudioStrip(args) => {
             handle_audio_strip(config, args)?;
         }
-        Commands::InstallHooks | Commands::Serve { .. } | Commands::BatteryWatch => {}
+        Commands::InstallHooks
+        | Commands::Serve { .. }
+        | Commands::BatteryWatch
+        | Commands::Config(_) => {}
     }
     Ok(())
 }

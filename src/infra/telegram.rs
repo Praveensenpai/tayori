@@ -39,6 +39,128 @@ pub fn format_card(card: &CardPayload) -> String {
     )
 }
 
+/// Information about a verified Telegram Bot.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct BotInfo {
+    pub id: i64,
+    pub is_bot: bool,
+    pub first_name: String,
+    pub username: Option<String>,
+}
+
+/// Information about a detected Telegram chat from incoming updates.
+#[derive(Debug, Clone)]
+pub struct DetectedChat {
+    pub id: i64,
+    pub display_name: String,
+    pub username: Option<String>,
+    pub chat_type: String,
+}
+
+#[derive(serde::Deserialize)]
+struct GetMeResponse {
+    ok: bool,
+    result: Option<BotInfo>,
+    description: Option<String>,
+}
+
+/// Validates a Telegram bot token against the `getMe` API.
+///
+/// # Errors
+/// Returns `TayoriError` if HTTP request fails or token is rejected.
+pub fn verify_bot_token(token: &str) -> Result<BotInfo> {
+    let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
+    let url = format!("https://api.telegram.org/bot{token}/getMe");
+    let resp = client.get(&url).send()?;
+    if !resp.status().is_success() {
+        let status = resp.status().as_u16();
+        let body = resp.text().unwrap_or_default();
+        return Err(TayoriError::Telegram {
+            status,
+            message: format!("Token validation failed: {body}"),
+        });
+    }
+
+    let payload: GetMeResponse = resp.json()?;
+    if !payload.ok {
+        let desc = payload
+            .description
+            .unwrap_or_else(|| "Unknown Telegram error".to_string());
+        return Err(TayoriError::Config(desc));
+    }
+
+    payload
+        .result
+        .ok_or_else(|| TayoriError::Config("No bot information returned from Telegram".to_string()))
+}
+
+/// Polls recent updates to find the latest active chat that messaged the bot.
+///
+/// # Errors
+/// Returns `TayoriError` if HTTP fails.
+pub fn fetch_latest_chat(token: &str) -> Result<Option<DetectedChat>> {
+    let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
+    let url = format!("https://api.telegram.org/bot{token}/getUpdates?offset=-5&limit=5");
+    let resp = client.get(&url).send()?;
+    if !resp.status().is_success() {
+        return Ok(None);
+    }
+
+    let val: serde_json::Value = resp.json().unwrap_or_default();
+    let updates = val.get("result").and_then(|r| r.as_array());
+    let Some(updates) = updates else {
+        return Ok(None);
+    };
+
+    for update in updates.iter().rev() {
+        if let Some(chat) = extract_chat_from_update(update) {
+            return Ok(Some(chat));
+        }
+    }
+
+    Ok(None)
+}
+
+fn extract_chat_from_update(update: &serde_json::Value) -> Option<DetectedChat> {
+    let msg = update
+        .get("message")
+        .or_else(|| update.get("channel_post"))
+        .or_else(|| update.get("my_chat_member"))?;
+    let chat = msg.get("chat")?;
+    let chat_id = chat.get("id")?.as_i64()?;
+
+    let first_name = chat
+        .get("first_name")
+        .and_then(|s| s.as_str())
+        .unwrap_or("");
+    let title = chat.get("title").and_then(|s| s.as_str()).unwrap_or("");
+    let username = chat
+        .get("username")
+        .and_then(|s| s.as_str())
+        .map(ToString::to_string);
+    let ctype = chat
+        .get("type")
+        .and_then(|s| s.as_str())
+        .unwrap_or("private");
+
+    let display_name = if title.is_empty() {
+        if first_name.is_empty() {
+            format!("Chat {chat_id}")
+        } else {
+            first_name.to_string()
+        }
+    } else {
+        title.to_string()
+    };
+
+    Some(DetectedChat {
+        id: chat_id,
+        display_name,
+        username,
+        chat_type: ctype.to_string(),
+    })
+}
+
 /// Sends a raw text message to Telegram Bot API.
 ///
 /// # Errors
@@ -62,6 +184,29 @@ pub fn send_telegram_raw(client: &Client, token: &str, chat_id: &str, text: &str
         });
     }
     Ok(())
+}
+
+/// Sends a setup confirmation card to verify bot communication.
+///
+/// # Errors
+/// Returns `TayoriError` if sending fails.
+pub fn send_verification_card(config: &TayoriConfig, bot_username: &str) -> Result<()> {
+    let host = std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .map_or_else(|_| "localhost".to_string(), |s| s.trim().to_string());
+    let card = CardPayload {
+        category: "System Setup".to_string(),
+        badge: "🎉 <b>TAYORI CONNECTED</b>".to_string(),
+        fields: vec![
+            ("🤖 Bot:".into(), format!("@{bot_username}")),
+            ("💬 Chat ID:".into(), config.chat_id.clone()),
+            ("🖥 Host:".into(), host),
+        ],
+        body: Some(
+            "便り (Tayori) is successfully configured! You will receive AI notifications, approval requests, and system alerts here."
+                .to_string(),
+        ),
+    };
+    send_card(config, &card)
 }
 
 /// Dispatches an alert message using the provided configuration.
@@ -107,5 +252,31 @@ mod tests {
         assert!(formatted.contains("AWAITING APPROVAL"));
         assert!(formatted.contains("Deploy v1.0"));
         assert!(formatted.contains("Should I proceed?"));
+    }
+
+    #[test]
+    fn test_extract_chat_from_update() {
+        let update_json = serde_json::json!({
+            "update_id": 100,
+            "message": {
+                "message_id": 1,
+                "chat": {
+                    "id": 123_456_789,
+                    "first_name": "Praveen",
+                    "username": "praveen",
+                    "type": "private"
+                },
+                "text": "hello bot"
+            }
+        });
+
+        let detected = extract_chat_from_update(&update_json);
+        assert!(detected.is_some());
+        if let Some(chat) = detected {
+            assert_eq!(chat.id, 123_456_789);
+            assert_eq!(chat.display_name, "Praveen");
+            assert_eq!(chat.username.as_deref(), Some("praveen"));
+            assert_eq!(chat.chat_type, "private");
+        }
     }
 }
