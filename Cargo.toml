@@ -1,0 +1,50 @@
+[package]
+name = "tayori"
+version = "0.1.0"
+edition = "2021"
+authors = ["Praveensenpai <pvnt20@gmail.com>"]
+description = "Aesthetic Telegram notifications and agent alert CLI & crate"
+license = "MIT"
+repository = "https://github.com/Praveensenpai/tayori"
+homepage = "https://github.com/Praveensenpai/tayori"
+readme = "README.md"
+keywords = ["telegram", "notifications", "alerts", "ai-agents", "cli"]
+categories = ["command-line-utilities", "api-bindings"]
+
+[lib]
+name = "tayori"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tayori"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+anyhow = "1.0"
+colored = "2.1"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true
+
+[lints.rust]
+unused = "deny"
+dead_code = "deny"
+warnings = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+cognitive_complexity = "warn"
+too_many_arguments = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
