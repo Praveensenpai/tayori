@@ -2,4 +2,4 @@ pub mod config;
 pub mod models;
 
 pub use config::TayoriConfig;
-pub use models::{AlertLevel, AudioStripPayload, CardPayload};
+pub use models::{AlertLevel, ApprovalDecision, AudioStripPayload, CardPayload};

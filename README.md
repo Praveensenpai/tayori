@@ -107,7 +107,23 @@ install -Dm 755 target/release/tayori ~/.local/bin/tayori
 
 When pairing with AI agents (Antigravity, Claude Code, Cursor, Aider):
 
-### 1. Requesting Confirmation Before Destructive Changes
+### 1. Two-Way Interactive Approval via Mobile (`-i` / `--interactive`)
+
+Blocks execution and awaits operator confirmation via Telegram inline buttons (`[✅ Approve]`, `[❌ Reject]`).
+- **Exit 0**: Operator tapped `[✅ Approve]`
+- **Exit 1**: Operator tapped `[❌ Reject]`
+- **Exit 2**: Request timed out (`--timeout <SECS>`, default: 300s)
+
+```bash
+# Synchronously pause for human-in-the-loop mobile authorization:
+if tayori ask -i "I have prepared the schema migration. Should I proceed with deploying?"; then
+    cargo run -- --migrate
+else
+    echo "Action rejected or timed out by operator."
+fi
+```
+
+### 2. Standard One-Way Approval Notice
 ```bash
 tayori ask "I have staged the production database migration. Should I proceed?"
 ```

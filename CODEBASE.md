@@ -57,10 +57,11 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### Domain Layer (`src/domain/`)
 
-#### `src/domain/models.rs` (Role: Domain Entities, Lines: ~100)
-- **Responsibility**: Pure types for alert severity and card payloads.
+#### `src/domain/models.rs` (Role: Domain Entities, Lines: ~112)
+- **Responsibility**: Pure types for alert severity, approval decisions, and card payloads.
 - **Types**:
   - `pub enum AlertLevel { Info, Success, Warn, Error, Ask, Done }`
+  - `pub enum ApprovalDecision { Approved, Rejected, TimedOut }`
   - `pub struct CardPayload { category, badge, fields, body }`
   - `pub struct AudioStripPayload { title, origin, kept, stripped, prev_size, new_size, reclaimed }`
 
@@ -71,7 +72,18 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### Infrastructure Layer (`src/infra/`)
 
-#### `src/infra/telegram.rs` (Role: Telegram API Client & Card Formatter, Lines: ~280)
+#### `src/infra/approval.rs` (Role: Interactive Telegram Approvals, Lines: ~302)
+- **Responsibility**: Nonce generation, inline keyboard markup, callback query polling, and dynamic message editing.
+- **Types**: `pub struct ApprovalContext<'a> { message_id, nonce, timeout_secs, card }`
+- **Public Functions**:
+  - `pub fn generate_nonce() -> String`
+  - `pub fn build_inline_keyboard(nonce: &str) -> serde_json::Value`
+  - `pub fn send_card_with_keyboard(config: &TayoriConfig, card: &CardPayload, reply_markup: &serde_json::Value) -> Result<i64>`
+  - `pub fn answer_callback(client: &Client, token: &str, callback_id: &str, text: &str) -> Result<()>`
+  - `pub fn edit_message_card(client: &Client, config: &TayoriConfig, message_id: i64, card: &CardPayload) -> Result<()>`
+  - `pub fn poll_approval(client: &Client, config: &TayoriConfig, ctx: &ApprovalContext<'_>) -> Result<ApprovalDecision>`
+
+#### `src/infra/telegram.rs` (Role: Telegram API Client & Card Formatter, Lines: ~282)
 - **Responsibility**: HTML entity escaping, message formatting, bot token validation (`getMe`), and chat ID auto-detection (`getUpdates`).
 - **Types**: `pub struct BotInfo { id, is_bot, first_name, username }`, `pub struct DetectedChat { id, display_name, username, chat_type }`
 - **Public Functions**:
@@ -113,19 +125,20 @@ CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
 
 ### AI & Agent Integration (`src/ai.rs`)
 
-#### `src/ai.rs` (Role: AI Agent Formatter & Stdin Pipe, Lines: ~105)
-- **Responsibility**: Formats specialized cards for agent approval (`ask`), task completion (`done`), and piped stdin (`pipe`).
+#### `src/ai.rs` (Role: AI Agent Formatter & Stdin Pipe, Lines: ~149)
+- **Responsibility**: Formats specialized cards for agent approval (`ask`, `ask_interactive`), task completion (`done`), and piped stdin (`pipe`).
 - **Public Functions**:
   - `pub fn ask(config: &TayoriConfig, question: &str, title: Option<&str>) -> Result<()>`
+  - `pub fn ask_interactive(config: &TayoriConfig, question: &str, title: Option<&str>, timeout_secs: u64) -> Result<ApprovalDecision>`
   - `pub fn done(config: &TayoriConfig, summary: &str, title: Option<&str>) -> Result<()>`
   - `pub fn alert(config: &TayoriConfig, message: &str, title: Option<&str>, level: AlertLevel) -> Result<()>`
   - `pub fn pipe(config: &TayoriConfig, title: Option<&str>, level: AlertLevel) -> Result<()>`
 
 ### CLI Subsystem (`src/cli/`)
 
-#### `src/cli/args.rs` (Role: Clap CLI Definitions, Lines: ~140)
-- **Responsibility**: Declares `Cli` parser and `Commands` enum (`Ask`, `Done`, `Alert`, `Send`, `Pipe`, `Boot`, `Login`, `Power`, `BatteryWatch`, `Serve`, `InstallHooks`, `AudioStrip`, `Config`).
-- **Types**: `pub struct ConfigArgs { token, chat_id, no_test }`.
+#### `src/cli/args.rs` (Role: Clap CLI Definitions, Lines: ~154)
+- **Responsibility**: Declares `Cli` parser and `Commands` enum (`Ask(AskArgs)`, `Done`, `Alert`, `Send`, `Pipe`, `Boot`, `Login`, `Power`, `BatteryWatch`, `Serve`, `InstallHooks`, `AudioStrip`, `Config`).
+- **Types**: `pub struct AskArgs { question, title, interactive, timeout }`, `pub struct ConfigArgs { token, chat_id, no_test }`.
 
 #### `src/cli/wizard.rs` (Role: Interactive Setup Wizard, Lines: ~245)
 - **Responsibility**: Guides user through bot token verification via `getMe`, interactive message polling for Chat ID via `getUpdates`, test card dispatch, and saving configuration.

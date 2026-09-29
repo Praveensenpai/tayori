@@ -20,13 +20,7 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     /// Send an AI approval request card (e.g. "Should I proceed?")
-    Ask {
-        /// Approval question or decision details
-        question: String,
-        /// Optional category or title header
-        #[arg(short, long)]
-        title: Option<String>,
-    },
+    Ask(AskArgs),
     /// Send an AI task completion or milestone card
     Done {
         /// Summary of completed task
@@ -90,6 +84,24 @@ pub enum Commands {
     AudioStrip(AudioStripArgs),
     /// Interactively or automatically configure Telegram bot credentials
     Config(ConfigArgs),
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct AskArgs {
+    /// Approval question or decision details
+    pub question: String,
+
+    /// Optional category or title header
+    #[arg(short, long)]
+    pub title: Option<String>,
+
+    /// Wait for interactive mobile approval via Telegram inline buttons
+    #[arg(short, long)]
+    pub interactive: bool,
+
+    /// Timeout in seconds to wait for mobile approval in interactive mode
+    #[arg(long, default_value_t = 300)]
+    pub timeout: u64,
 }
 
 #[derive(Args, Debug, Clone, Default)]

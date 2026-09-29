@@ -1,7 +1,12 @@
-use crate::domain::{AlertLevel, CardPayload, TayoriConfig};
+use crate::domain::{AlertLevel, ApprovalDecision, CardPayload, TayoriConfig};
 use crate::error::Result;
+use crate::infra::approval::{
+    build_inline_keyboard, generate_nonce, poll_approval, send_card_with_keyboard, ApprovalContext,
+};
 use crate::infra::telegram::send_card;
+use reqwest::blocking::Client;
 use std::io::Read;
+use std::time::Duration;
 
 /// Sends an AI agent approval request card.
 ///
@@ -19,6 +24,43 @@ pub fn ask(config: &TayoriConfig, question: &str, title: Option<&str>) -> Result
         body: Some(question.to_string()),
     };
     send_card(config, &card)
+}
+
+/// Sends an AI agent approval request card with inline buttons and awaits mobile response.
+///
+/// # Errors
+/// Returns `TayoriError` if message dispatch or polling fails.
+pub fn ask_interactive(
+    config: &TayoriConfig,
+    question: &str,
+    title: Option<&str>,
+    timeout_secs: u64,
+) -> Result<ApprovalDecision> {
+    let host = get_host_label();
+    let nonce = generate_nonce();
+    let card = CardPayload {
+        category: title.unwrap_or("Agent Approval").to_string(),
+        badge: AlertLevel::Ask.badge().to_string(),
+        fields: vec![
+            ("🖥 Host:".into(), host),
+            ("Action:".into(), "Confirmation Requested".into()),
+            ("Mode:".into(), "Interactive Mobile".into()),
+        ],
+        body: Some(question.to_string()),
+    };
+
+    let reply_markup = build_inline_keyboard(&nonce);
+    let message_id = send_card_with_keyboard(config, &card, &reply_markup)?;
+
+    let ctx = ApprovalContext {
+        message_id,
+        nonce: &nonce,
+        timeout_secs,
+        card: &card,
+    };
+
+    let client = Client::builder().timeout(Duration::from_secs(15)).build()?;
+    poll_approval(&client, config, &ctx)
 }
 
 /// Sends an AI agent task completion card.
