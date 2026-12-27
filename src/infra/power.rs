@@ -128,9 +128,8 @@ fn read_battery_percent() -> Option<u8> {
     let base = "/sys/class/power_supply";
     for entry in fs::read_dir(base).ok()?.flatten() {
         let path = entry.path();
-        let kind = fs::read_to_string(path.join("type"))
-            .map(|s| s.trim().to_lowercase())
-            .unwrap_or_default();
+        let kind =
+            fs::read_to_string(path.join("type")).map_or_default(|s| s.trim().to_lowercase());
         if kind != "battery" {
             continue;
         }
@@ -146,9 +145,8 @@ fn read_battery_status() -> Option<String> {
     let base = "/sys/class/power_supply";
     for entry in fs::read_dir(base).ok()?.flatten() {
         let path = entry.path();
-        let kind = fs::read_to_string(path.join("type"))
-            .map(|s| s.trim().to_lowercase())
-            .unwrap_or_default();
+        let kind =
+            fs::read_to_string(path.join("type")).map_or_default(|s| s.trim().to_lowercase());
         if kind != "battery" {
             continue;
         }
