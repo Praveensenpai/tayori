@@ -1,3 +1,5 @@
+mod self_update;
+
 use clap::Parser;
 use colored::Colorize;
 use std::process::ExitCode;
@@ -9,7 +11,18 @@ use tayori::{ai, infra};
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    match run(cli) {
+    let skip_check = matches!(
+        cli.command,
+        Commands::Update { .. } | Commands::Serve { .. } | Commands::BatteryWatch
+    );
+    let update_rx = if skip_check {
+        None
+    } else {
+        self_update::spawn_background_check()
+    };
+    let result = run(cli);
+    self_update::report_if_ready(update_rx);
+    match result {
         Ok(code) => code,
         Err(e) => {
             eprintln!("  {} {e}", "✖".red().bold());
@@ -30,6 +43,11 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
 
     if let Commands::Config(args) = cli.command {
         tayori::cli::wizard::run_wizard(args)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    if let Commands::Update { yes } = cli.command {
+        self_update::run_update_cli(yes).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -192,7 +210,8 @@ fn handle_message_command(
         Commands::InstallHooks
         | Commands::Serve { .. }
         | Commands::BatteryWatch
-        | Commands::Config(_) => Ok(ExitCode::SUCCESS),
+        | Commands::Config(_)
+        | Commands::Update { .. } => Ok(ExitCode::SUCCESS),
     }
 }
 

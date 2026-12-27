@@ -84,6 +84,12 @@ pub enum Commands {
     AudioStrip(AudioStripArgs),
     /// Interactively or automatically configure Telegram bot credentials
     Config(ConfigArgs),
+    /// Check GitHub Releases and update tayori to the latest version
+    Update {
+        /// Skip confirmation prompt and install immediately
+        #[arg(short = 'y', long)]
+        yes: bool,
+    },
 }
 
 #[derive(Args, Debug, Clone)]
