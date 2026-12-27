@@ -65,7 +65,10 @@ pub fn send_card_with_keyboard(
     reply_markup: &serde_json::Value,
 ) -> Result<i64> {
     let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
-    let url = format!("https://api.telegram.org/bot{}/sendMessage", config.bot_token);
+    let url = format!(
+        "https://api.telegram.org/bot{}/sendMessage",
+        config.bot_token
+    );
     let payload = json!({
         "chat_id": config.chat_id,
         "parse_mode": "HTML",
@@ -116,7 +119,10 @@ pub fn edit_message_card(
     message_id: i64,
     card: &CardPayload,
 ) -> Result<()> {
-    let url = format!("https://api.telegram.org/bot{}/editMessageText", config.bot_token);
+    let url = format!(
+        "https://api.telegram.org/bot{}/editMessageText",
+        config.bot_token
+    );
     let payload = json!({
         "chat_id": config.chat_id,
         "message_id": message_id,
@@ -191,6 +197,30 @@ fn inspect_update(
 ///
 /// # Errors
 /// Returns `TayoriError` on network or API failures.
+fn process_updates(
+    client: &Client,
+    config: &TayoriConfig,
+    ctx: &ApprovalContext<'_>,
+    updates: &[serde_json::Value],
+    offset: &mut i64,
+) -> Result<Option<ApprovalDecision>> {
+    for update in updates {
+        if let Some(uid) = update.get("update_id").and_then(serde_json::Value::as_i64) {
+            if uid >= *offset {
+                *offset = uid + 1;
+            }
+        }
+        if let Some(decision) = inspect_update(client, config, ctx, update)? {
+            return Ok(Some(decision));
+        }
+    }
+    Ok(None)
+}
+
+/// Polls Telegram Bot API long-polling updates until approval, rejection, or timeout.
+///
+/// # Errors
+/// Returns `TayoriError` on network or API failures.
 pub fn poll_approval(
     client: &Client,
     config: &TayoriConfig,
@@ -207,36 +237,23 @@ pub fn poll_approval(
             "https://api.telegram.org/bot{}/getUpdates?offset={offset}&timeout={poll_secs}&allowed_updates=[\"callback_query\"]",
             config.bot_token
         );
-
         let Ok(resp) = client.get(&url).send() else {
             std::thread::sleep(Duration::from_millis(500));
             continue;
         };
-
         let Ok(val) = resp.json::<serde_json::Value>() else {
             std::thread::sleep(Duration::from_millis(500));
             continue;
         };
-
         let Some(updates) = val.get("result").and_then(|r| r.as_array()) else {
             continue;
         };
-
-        for update in updates {
-            if let Some(uid) = update.get("update_id").and_then(serde_json::Value::as_i64) {
-                if uid >= offset {
-                    offset = uid + 1;
-                }
-            }
-            if let Some(decision) = inspect_update(client, config, ctx, update)? {
-                return Ok(decision);
-            }
+        if let Some(decision) = process_updates(client, config, ctx, updates, &mut offset)? {
+            return Ok(decision);
         }
     }
-
-    // Timed out: update card status
     let mut expired = ctx.card.clone();
-    expired.badge = "⏳ <b>APPROVAL TIMED OUT</b>".into();
+    expired.badge = "<b>APPROVAL TIMED OUT</b>".into();
     let _ = edit_message_card(client, config, ctx.message_id, &expired);
     Ok(ApprovalDecision::TimedOut)
 }
@@ -268,7 +285,9 @@ mod tests {
 
     #[test]
     fn test_inspect_update_non_matching() {
-        let client = Client::builder().build().unwrap_or_else(|_| panic!("client"));
+        let client = Client::builder()
+            .build()
+            .unwrap_or_else(|_| panic!("client"));
         let config = TayoriConfig::new("dummy_token", "12345");
         let card = CardPayload {
             category: "Test".into(),

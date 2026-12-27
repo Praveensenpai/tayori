@@ -42,37 +42,37 @@ fn print_banner() {
     );
 }
 
+fn confirm_retry(prompt: &str) -> Result<bool, io::Error> {
+    print!("{prompt}");
+    let _ = io::stdout().flush();
+    let ans = read_stdin_line()?.to_lowercase();
+    Ok(ans != "n" && ans != "no")
+}
+
 fn resolve_bot(
     token_arg: Option<String>,
     existing: Option<&TayoriConfig>,
 ) -> Result<(String, BotInfo), Box<dyn std::error::Error>> {
     let mut candidate = token_arg;
-
     loop {
         let token = match candidate.take() {
             Some(t) if !t.trim().is_empty() => t.trim().to_string(),
             _ => prompt_token(existing)?,
         };
-
         print!("  {} Validating token with Telegram API… ", "⚡".yellow());
         let _ = io::stdout().flush();
-
-        match verify_bot_token(&token) {
+        let err = match verify_bot_token(&token) {
             Ok(bot) => {
                 let display_name = bot.username.as_deref().unwrap_or(&bot.first_name);
                 println!("{} (@{})", "✔ Bot verified:".green().bold(), display_name);
                 return Ok((token, bot));
             }
-            Err(e) => {
-                println!("{}", "✖ Invalid token".red().bold());
-                eprintln!("    Error: {e}");
-                print!("  Would you like to try entering the token again? [Y/n] ");
-                let _ = io::stdout().flush();
-                let retry = read_stdin_line()?.to_lowercase();
-                if retry == "n" || retry == "no" {
-                    return Err("Configuration cancelled by user".into());
-                }
-            }
+            Err(e) => e,
+        };
+        println!("{}", "✖ Invalid token".red().bold());
+        eprintln!("    Error: {err}");
+        if !confirm_retry("  Would you like to try entering the token again? [Y/n] ")? {
+            return Err("Configuration cancelled by user".into());
         }
     }
 }
@@ -195,37 +195,36 @@ fn poll_for_chat_id(token: &str, bot_user: &str) -> Option<String> {
     None
 }
 
+fn run_delivery_test(
+    config: &TayoriConfig,
+    bot_user: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    println!("\n  {}", "Step 3: Verification Test".bold());
+    print!("  Sending test card to chat {}… ", config.chat_id);
+    let _ = io::stdout().flush();
+    let Err(e) = send_verification_card(config, bot_user) else {
+        println!("{}", "✔ Delivered successfully!".green().bold());
+        return Ok(());
+    };
+    println!("{}", "✖ Delivery failed".red().bold());
+    eprintln!("    {e}");
+    print!("  Save configuration anyway? [y/N] ");
+    let _ = io::stdout().flush();
+    let ans = read_stdin_line()?.to_lowercase();
+    if ans != "y" && ans != "yes" {
+        return Err("Setup aborted".into());
+    }
+    Ok(())
+}
+
 fn verify_and_save(
     config: &TayoriConfig,
     bot_user: &str,
     no_test: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !no_test {
-        println!("\n  {}", "Step 3: Verification Test".bold());
-        print!(
-            "  {} Sending test card to chat {}… ",
-            "📤".cyan(),
-            config.chat_id
-        );
-        let _ = io::stdout().flush();
-
-        match send_verification_card(config, bot_user) {
-            Ok(()) => {
-                println!("{}", "✔ Delivered successfully!".green().bold());
-            }
-            Err(e) => {
-                println!("{}", "✖ Delivery failed".red().bold());
-                eprintln!("    {e}");
-                print!("  Save configuration anyway? [y/N] ");
-                let _ = io::stdout().flush();
-                let ans = read_stdin_line()?.to_lowercase();
-                if ans != "y" && ans != "yes" {
-                    return Err("Setup aborted".into());
-                }
-            }
-        }
+        run_delivery_test(config, bot_user)?;
     }
-
     println!("\n  {}", "Step 4: Save Configuration".bold());
     config.save()?;
     println!(
@@ -233,8 +232,8 @@ fn verify_and_save(
         "✔".green().bold()
     );
     println!(
-        "  {} 便り (Tayori) is fully configured and ready!\n",
-        "✨".green().bold()
+        "  {} Tayori is fully configured and ready!\n",
+        "✔".green().bold()
     );
     Ok(())
 }

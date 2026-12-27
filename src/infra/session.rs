@@ -1,6 +1,10 @@
 use std::fs;
 use std::time::Duration;
 
+fn file_elapsed(entry: &fs::DirEntry) -> Option<Duration> {
+    entry.metadata().ok()?.modified().ok()?.elapsed().ok()
+}
+
 #[must_use]
 pub fn is_session_suppressed(ip: &str, cooldown_mins: u64) -> bool {
     if cooldown_mins == 0 {
@@ -20,21 +24,16 @@ pub fn is_session_suppressed(ip: &str, cooldown_mins: u64) -> bool {
         let Some(name) = entry.file_name().to_str().map(ToString::to_string) else {
             continue;
         };
-
         if !name.starts_with("tayori_session_") || !name.ends_with(&target_suffix) {
             continue;
         }
-
-        if let Ok(meta) = entry.metadata() {
-            if let Ok(modified) = meta.modified() {
-                if let Ok(elapsed) = modified.elapsed() {
-                    if elapsed < cooldown_duration {
-                        suppressed = true;
-                    } else {
-                        let _ = fs::remove_file(entry.path());
-                    }
-                }
-            }
+        let Some(elapsed) = file_elapsed(&entry) else {
+            continue;
+        };
+        if elapsed < cooldown_duration {
+            suppressed = true;
+        } else {
+            let _ = fs::remove_file(entry.path());
         }
     }
 

@@ -132,18 +132,17 @@ fn install_pam_hook(bin_path: &Path) {
 fn install_profile_hook(bin_path: &Path) {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
     let bashrc = Path::new(&home).join(".bashrc");
-    if bashrc.exists() {
-        if let Ok(content) = fs::read_to_string(&bashrc) {
-            if !content.contains("TAYORI_LOGIN_NOTIFIED") {
-                let bin = bin_path.display().to_string();
-                let hook = render_bashrc_hook(&bin);
-                if let Ok(mut file) = fs::OpenOptions::new().append(true).open(&bashrc) {
-                    use std::io::Write;
-                    let _ = file.write_all(hook.as_bytes());
-                    println!("  ✔ Appended login notification hook to ~/.bashrc");
-                }
-            }
-        }
+    let Ok(content) = fs::read_to_string(&bashrc) else {
+        return;
+    };
+    if content.contains("TAYORI_LOGIN_NOTIFIED") {
+        return;
+    }
+    let hook = render_bashrc_hook(&bin_path.display().to_string());
+    if let Ok(mut file) = fs::OpenOptions::new().append(true).open(&bashrc) {
+        use std::io::Write;
+        let _ = file.write_all(hook.as_bytes());
+        println!("  ✔ Appended login notification hook to ~/.bashrc");
     }
 }
 

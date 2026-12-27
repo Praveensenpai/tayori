@@ -144,6 +144,6 @@ mod tests {
 
     #[test]
     fn test_host_label_not_empty() {
-        assert!(!get_host_label().is_empty());
+        assert_ne!(get_host_label(), "");
     }
 }

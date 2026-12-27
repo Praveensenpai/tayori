@@ -22,25 +22,31 @@ pub fn send_power_event(config: &TayoriConfig, status: &str) -> Result<()> {
 ///
 /// # Errors
 /// Returns `TayoriError` if notification dispatch encounters an error.
+fn check_battery_tick(config: &TayoriConfig, fired_low: &mut Vec<u8>) {
+    let Some(pct) = read_battery_percent() else {
+        return;
+    };
+    if is_ac_online() {
+        fired_low.retain(|&t| pct <= t);
+        return;
+    }
+    for &threshold in LOW_BATTERY_THRESHOLDS {
+        if pct <= threshold && !fired_low.contains(&threshold) {
+            fired_low.push(threshold);
+            let card = build_battery_alert_card(pct, threshold);
+            let _ = send_card(config, &card);
+        }
+    }
+}
+
+/// Runs the continuous battery watcher daemon.
+///
+/// # Errors
+/// Returns `TayoriError` if notification dispatch encounters an error.
 pub fn run_battery_watch(config: &TayoriConfig) -> Result<()> {
     let mut fired_low: Vec<u8> = Vec::new();
-
     loop {
-        if let Some(pct) = read_battery_percent() {
-            let ac_online = is_ac_online();
-
-            if ac_online {
-                fired_low.retain(|&t| pct <= t);
-            } else {
-                for &threshold in LOW_BATTERY_THRESHOLDS {
-                    if pct <= threshold && !fired_low.contains(&threshold) {
-                        fired_low.push(threshold);
-                        let card = build_battery_alert_card(pct, threshold);
-                        let _ = send_card(config, &card);
-                    }
-                }
-            }
-        }
+        check_battery_tick(config, &mut fired_low);
         thread::sleep(Duration::from_secs(POLL_INTERVAL_SECS));
     }
 }
@@ -153,22 +159,18 @@ fn read_battery_status() -> Option<String> {
     None
 }
 
+fn read_hwmon_temp(dir: &Path) -> Option<f64> {
+    let s = fs::read_to_string(dir.join("temp1_input")).ok()?;
+    let millic = s.trim().parse::<u32>().ok()?;
+    let t = f64::from(millic) / 1000.0;
+    (0.0..150.0).contains(&t).then_some(t)
+}
+
 fn read_cpu_temp() -> Option<f64> {
-    let base = "/sys/class/hwmon";
-    if let Ok(entries) = fs::read_dir(base) {
-        for entry in entries.flatten() {
-            let temp_path = entry.path().join("temp1_input");
-            if let Ok(s) = fs::read_to_string(&temp_path) {
-                if let Ok(millic) = s.trim().parse::<u32>() {
-                    let t = f64::from(millic) / 1000.0;
-                    if (0.0..150.0).contains(&t) {
-                        return Some(t);
-                    }
-                }
-            }
-        }
-    }
-    None
+    let entries = fs::read_dir("/sys/class/hwmon").ok()?;
+    entries
+        .flatten()
+        .find_map(|entry| read_hwmon_temp(&entry.path()))
 }
 
 fn read_cpu_usage() -> Option<f64> {

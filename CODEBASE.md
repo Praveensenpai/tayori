@@ -1,152 +1,223 @@
-# CODEBASE.md: Tayori (便り) Semantic Digest
+# CODEBASE.md: tayori Semantic Digest
 
 > **Notice**: AI-optimized semantic index. Do not write narrative prose. Keep token density high.
 
 ## 1. System Topology & Data Flow
 ```text
-CLI Invocations (main.rs, cli/args.rs) / Crate Consumer (lib.rs)
-   │
-   ├──> AI Workflows (ai.rs: ask, done, alert, pipe)
-   ├──> Hardware & Power (infra/power.rs: udev ac online/offline, battery-watch)
-   ├──> Security & System (infra/system.rs: boot, login, session deduplication)
-   ├──> Webhook Listener (infra/server.rs: TCP server listening on :9119)
-   └──> Installation Engine (infra/hooks.rs: systemd unit, PAM hook, udev rule generators)
-          │
-          ▼
-   Domain Models & Config (domain/models.rs: CardPayload, AlertLevel; domain/config.rs: TayoriConfig)
-          │
-          ▼
-   Telegram Transport Layer (infra/telegram.rs: escape_html, format_card, send_telegram_raw)
-          │
-          ▼
-   Remote Telegram Bot API (HTTPS POST /sendMessage)
+Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ```
 
 ## 2. Global Constraints & Architecture Patterns
-- **Language**: Rust 2021 edition.
-- **Architectural Rules**:
-  - Hard Limits: <400 lines/file (soft 300), <60 lines/fn (soft 40), max 4 parameters, max 3 nesting depth.
-  - Zero Tolerance: 0 warnings (`-D warnings`), no `#[allow(...)]`, zero production `unwrap()`/`expect()`.
-  - Modern module structure: `name.rs` alongside `name/` directory (no `mod.rs`).
-- **Target Distribution**: Standalone Linux binary (`x86_64` and `aarch64`) + reusable Rust library crate.
+- **Primary Language**: Rust 2021 edition
+- **Architectural Paradigm**: Role-based (domain/, infra/, api/cli/, tui/)
+- **Hard Constraints**: <400 lines/file, <60 lines/fn, zero production unwrap(), 0 warnings.
+- **Target Distribution**: Linux x86_64 standalone binary
 
 ## 3. Module & Interface Skeleton
 
-### Entrypoint & Public Library
+### `src/ai.rs` (Role: general, Lines: 149)
+- **Responsibility**: Core general logic in src/ai.rs
+- **Imports**: use crate :: domain :: { AlertLevel , ApprovalDecision , CardPayload , TayoriConfig } , use crate :: error :: Result , use crate :: infra :: approval :: { build_inline_keyboard , generate_nonce , poll_approval , send_card_with_keyboard , ApprovalContext , } , use crate :: infra :: telegram :: send_card , use reqwest :: blocking :: Client , use std :: io :: Read , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn ask (config : & TayoriConfig , question : & str , title : Option < & str >) -> Result < () >
+  fn ask_interactive (config : & TayoriConfig , question : & str , title : Option < & str > , timeout_secs : u64 ,) -> Result < ApprovalDecision >
+  fn done (config : & TayoriConfig , summary : & str , title : Option < & str >) -> Result < () >
+  fn alert (config : & TayoriConfig , message : & str , title : Option < & str > , level : AlertLevel ,) -> Result < () >
+  fn pipe (config : & TayoriConfig , title : Option < & str > , level : AlertLevel) -> Result < () >
+  ```
 
-#### `src/main.rs` (Role: CLI Router, Lines: ~125)
-- **Responsibility**: Parses CLI arguments via Clap, resolves config overrides, and dispatches to appropriate module runners.
-- **Public Functions**: `fn main() -> ExitCode`, `fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>>`.
+### `src/cli/args.rs` (Role: cli, Lines: 154)
+- **Responsibility**: Core cli logic in src/cli/args.rs
+- **Imports**: use clap :: { Args , Parser , Subcommand } 
+- **Types & Enums**:
+  ```rust
+  pub struct Cli
+  pub enum Commands
+  pub struct AskArgs
+  pub struct ConfigArgs
+  pub struct LoginArgs
+  pub struct AudioStripArgs
+  ```
 
-#### `src/lib.rs` (Role: Library Root / Public API, Lines: ~95)
-- **Responsibility**: Exposes reusable Rust crate client and top-level helpers.
-- **Types**: `pub struct TayoriClient { config: TayoriConfig }`.
-- **Public Functions**:
-  - `pub fn TayoriClient::load() -> Result<Self>`
-  - `pub fn TayoriClient::ask(&self, question: &str, title: Option<&str>) -> Result<()>`
-  - `pub fn TayoriClient::done(&self, summary: &str, title: Option<&str>) -> Result<()>`
-  - `pub fn TayoriClient::alert(&self, message: &str, title: Option<&str>, level: AlertLevel) -> Result<()>`
-  - `pub fn TayoriClient::send_card(&self, card: &CardPayload) -> Result<()>`
-  - `pub fn ask_approval(question: &str) -> Result<()>`
-  - `pub fn notify_done(summary: &str) -> Result<()>`
-  - `pub fn send_alert(message: &str) -> Result<()>`
+### `src/cli/wizard.rs` (Role: cli, Lines: 245)
+- **Responsibility**: Core cli logic in src/cli/wizard.rs
+- **Imports**: use crate :: cli :: args :: ConfigArgs , use crate :: domain :: TayoriConfig , use crate :: infra :: telegram :: { fetch_latest_chat , send_verification_card , verify_bot_token , BotInfo , } , use colored :: Colorize , use std :: io :: { self , Write } , use std :: thread , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn run_wizard (args : ConfigArgs) -> Result < () , Box < dyn std :: error :: Error > >
+  ```
 
-#### `src/error.rs` (Role: Error Handling, Lines: ~65)
-- **Responsibility**: Centralized typed errors.
-- **Types**: `pub enum TayoriError { Config, Network, Telegram, Io, Server, Custom }`.
+### `src/cli.rs` (Role: cli, Lines: 4)
+- **Responsibility**: Core cli logic in src/cli.rs
+- **Imports**: pub use args :: { Cli , Commands } 
 
-### Domain Layer (`src/domain/`)
+### `src/domain/config.rs` (Role: domain, Lines: 142)
+- **Responsibility**: Core domain logic in src/domain/config.rs
+- **Imports**: use crate :: error :: { Result , TayoriError } , use serde :: { Deserialize , Serialize } , use std :: path :: { Path , PathBuf } 
+- **Types & Enums**:
+  ```rust
+  pub struct TayoriConfig
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn new (bot_token : impl Into < String > , chat_id : impl Into < String >) -> Self
+  fn load () -> Result < Self >
+  fn save (& self) -> Result < () >
+  ```
 
-#### `src/domain/models.rs` (Role: Domain Entities, Lines: ~112)
-- **Responsibility**: Pure types for alert severity, approval decisions, and card payloads.
-- **Types**:
-  - `pub enum AlertLevel { Info, Success, Warn, Error, Ask, Done }`
-  - `pub enum ApprovalDecision { Approved, Rejected, TimedOut }`
-  - `pub struct CardPayload { category, badge, fields, body }`
-  - `pub struct AudioStripPayload { title, origin, kept, stripped, prev_size, new_size, reclaimed }`
+### `src/domain/models.rs` (Role: domain, Lines: 112)
+- **Responsibility**: Core domain logic in src/domain/models.rs
+- **Imports**: use serde :: { Deserialize , Serialize } 
+- **Types & Enums**:
+  ```rust
+  pub enum AlertLevel
+  pub struct CardPayload
+  pub enum ApprovalDecision
+  pub struct AudioStripPayload
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn badge (& self) -> & 'static str
+  fn default_category (& self) -> & 'static str
+  ```
 
-#### `src/domain/config.rs` (Role: Credential & Setting Resolution, Lines: ~120)
-- **Responsibility**: Cascade loader inspecting env vars (`TAYORI_*`/`TELEGRAM_*`), `~/.config/tayori/config.toml`, and `~/.config/ryoiki/config.toml`.
-- **Types**: `pub struct TayoriConfig { bot_token, chat_id, session_cooldown_mins }`.
-- **Public Functions**: `pub fn TayoriConfig::load() -> Result<Self>`, `pub fn TayoriConfig::save(&self) -> Result<()>`.
+### `src/domain.rs` (Role: domain, Lines: 5)
+- **Responsibility**: Core domain logic in src/domain.rs
+- **Imports**: pub use config :: TayoriConfig , pub use models :: { AlertLevel , ApprovalDecision , AudioStripPayload , CardPayload } 
 
-### Infrastructure Layer (`src/infra/`)
+### `src/error.rs` (Role: general, Lines: 61)
+- **Responsibility**: Core general logic in src/error.rs
+- **Imports**: use std :: fmt 
+- **Types & Enums**:
+  ```rust
+  pub enum TayoriError
+  ```
 
-#### `src/infra/approval.rs` (Role: Interactive Telegram Approvals, Lines: ~302)
-- **Responsibility**: Nonce generation, inline keyboard markup, callback query polling, and dynamic message editing.
-- **Types**: `pub struct ApprovalContext<'a> { message_id, nonce, timeout_secs, card }`
-- **Public Functions**:
-  - `pub fn generate_nonce() -> String`
-  - `pub fn build_inline_keyboard(nonce: &str) -> serde_json::Value`
-  - `pub fn send_card_with_keyboard(config: &TayoriConfig, card: &CardPayload, reply_markup: &serde_json::Value) -> Result<i64>`
-  - `pub fn answer_callback(client: &Client, token: &str, callback_id: &str, text: &str) -> Result<()>`
-  - `pub fn edit_message_card(client: &Client, config: &TayoriConfig, message_id: i64, card: &CardPayload) -> Result<()>`
-  - `pub fn poll_approval(client: &Client, config: &TayoriConfig, ctx: &ApprovalContext<'_>) -> Result<ApprovalDecision>`
+### `src/infra/approval.rs` (Role: infra, Lines: 321)
+- **Responsibility**: Core infra logic in src/infra/approval.rs
+- **Imports**: use crate :: domain :: { ApprovalDecision , CardPayload , TayoriConfig } , use crate :: error :: { Result , TayoriError } , use crate :: infra :: telegram :: format_card , use reqwest :: blocking :: Client , use serde_json :: json , use std :: time :: { Duration , Instant } 
+- **Types & Enums**:
+  ```rust
+  pub struct ApprovalContext
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn generate_nonce () -> String
+  fn build_inline_keyboard (nonce : & str) -> serde_json :: Value
+  fn send_card_with_keyboard (config : & TayoriConfig , card : & CardPayload , reply_markup : & serde_json :: Value ,) -> Result < i64 >
+  fn answer_callback (client : & Client , token : & str , callback_id : & str , text : & str) -> Result < () >
+  fn edit_message_card (client : & Client , config : & TayoriConfig , message_id : i64 , card : & CardPayload ,) -> Result < () >
+  fn poll_approval (client : & Client , config : & TayoriConfig , ctx : & ApprovalContext < '_ > ,) -> Result < ApprovalDecision >
+  ```
 
-#### `src/infra/telegram.rs` (Role: Telegram API Client & Card Formatter, Lines: ~282)
-- **Responsibility**: HTML entity escaping, message formatting, bot token validation (`getMe`), and chat ID auto-detection (`getUpdates`).
-- **Types**: `pub struct BotInfo { id, is_bot, first_name, username }`, `pub struct DetectedChat { id, display_name, username, chat_type }`
-- **Public Functions**:
-  - `pub fn escape_html(input: &str) -> String`
-  - `pub fn format_card(card: &CardPayload) -> String`
-  - `pub fn verify_bot_token(token: &str) -> Result<BotInfo>`
-  - `pub fn fetch_latest_chat(token: &str) -> Result<Option<DetectedChat>>`
-  - `pub fn send_verification_card(config: &TayoriConfig, bot_username: &str) -> Result<()>`
-  - `pub fn send_telegram_raw(client: &Client, token: &str, chat_id: &str, text: &str) -> Result<()>`
-  - `pub fn send_alert(config: &TayoriConfig, text: &str) -> Result<()>`
-  - `pub fn send_card(config: &TayoriConfig, card: &CardPayload) -> Result<()>`
+### `src/infra/hooks.rs` (Role: infra, Lines: 191)
+- **Responsibility**: Core infra logic in src/infra/hooks.rs
+- **Imports**: use std :: fs , use std :: path :: Path , use std :: process :: Command 
+- **Public Functions & Signatures**:
+  ```rust
+  fn install_hooks (bin_path : & Path)
+  ```
 
-#### `src/infra/server.rs` (Role: Webhook HTTP Listener, Lines: ~165)
-- **Responsibility**: Embedded HTTP server listening on `:9119` for `/notify` and `/alert` requests.
-- **Public Functions**: `pub fn run_server(config: &TayoriConfig, port: u16) -> Result<()>`.
+### `src/infra/power.rs` (Role: infra, Lines: 232)
+- **Responsibility**: Core infra logic in src/infra/power.rs
+- **Imports**: use crate :: domain :: { CardPayload , TayoriConfig } , use crate :: error :: Result , use crate :: infra :: telegram :: send_card , use std :: fs , use std :: path :: Path , use std :: thread , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn send_power_event (config : & TayoriConfig , status : & str) -> Result < () >
+  fn run_battery_watch (config : & TayoriConfig) -> Result < () >
+  ```
 
-#### `src/infra/power.rs` (Role: Hardware Power & Battery Monitor, Lines: ~225)
-- **Responsibility**: AC power plug/unplug event sender and battery threshold poller.
-- **Public Functions**:
-  - `pub fn send_power_event(config: &TayoriConfig, status: &str) -> Result<()>`
-  - `pub fn run_battery_watch(config: &TayoriConfig) -> Result<()>`
+### `src/infra/server.rs` (Role: infra, Lines: 166)
+- **Responsibility**: Core infra logic in src/infra/server.rs
+- **Imports**: use crate :: domain :: { AlertLevel , CardPayload , TayoriConfig } , use crate :: error :: { Result , TayoriError } , use crate :: infra :: telegram :: send_card , use serde :: Deserialize , use std :: io :: { BufRead , BufReader , Read , Write } , use std :: net :: { TcpListener , TcpStream } , use std :: sync :: Arc , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn run_server (config : & TayoriConfig , port : u16) -> Result < () >
+  ```
 
-#### `src/infra/session.rs` (Role: Session Deduplication, Lines: ~86)
-- **Responsibility**: Cooldown tracking for login security alerts.
-- **Public Functions**:
-  - `pub fn is_session_suppressed(ip: &str, cooldown_mins: u64) -> bool`
-  - `pub fn record_session_login(ip: &str)`
+### `src/infra/session.rs` (Role: infra, Lines: 84)
+- **Responsibility**: Core infra logic in src/infra/session.rs
+- **Imports**: use std :: fs , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn is_session_suppressed (ip : & str , cooldown_mins : u64) -> bool
+  fn record_session_login (ip : & str)
+  ```
 
-#### `src/infra/system.rs` (Role: System Event Notifiers, Lines: ~295)
-- **Responsibility**: System boot, SSH/PAM login security, and audio strip notifications.
-- **Public Functions**:
-  - `pub fn send_boot_notification(config: &TayoriConfig) -> Result<()>`
-  - `pub fn send_login_notification(config: &TayoriConfig, opts: &LoginOptions) -> Result<()>`
-  - `pub fn send_audio_strip_notification(config: &TayoriConfig, payload: &AudioStripPayload) -> Result<()>`
+### `src/infra/system.rs` (Role: infra, Lines: 305)
+- **Responsibility**: Core infra logic in src/infra/system.rs
+- **Imports**: use crate :: domain :: { AudioStripPayload , CardPayload , TayoriConfig } , use crate :: error :: Result , use crate :: infra :: session , use crate :: infra :: telegram :: send_card , use std :: fs , use std :: mem :: MaybeUninit , use std :: process :: Command , use std :: time :: Duration 
+- **Types & Enums**:
+  ```rust
+  pub struct LoginOptions
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn send_boot_notification (config : & TayoriConfig) -> Result < () >
+  fn send_login_notification (config : & TayoriConfig , opts : & LoginOptions) -> Result < () >
+  fn send_audio_strip_notification (config : & TayoriConfig , payload : & AudioStripPayload ,) -> Result < () >
+  ```
 
-#### `src/infra/hooks.rs` (Role: OS Hook Installer, Lines: ~160)
-- **Responsibility**: Generates systemd boot/battery services, PAM SSH hooks, and udev rules.
-- **Public Functions**: `pub fn install_hooks(bin_path: &Path)`.
+### `src/infra/telegram.rs` (Role: infra, Lines: 282)
+- **Responsibility**: Core infra logic in src/infra/telegram.rs
+- **Imports**: use crate :: domain :: { CardPayload , TayoriConfig } , use crate :: error :: { Result , TayoriError } , use reqwest :: blocking :: Client , use std :: fmt :: Write as _ , use std :: time :: Duration 
+- **Types & Enums**:
+  ```rust
+  pub struct BotInfo
+  pub struct DetectedChat
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn escape_html (input : & str) -> String
+  fn format_card (card : & CardPayload) -> String
+  fn verify_bot_token (token : & str) -> Result < BotInfo >
+  fn fetch_latest_chat (token : & str) -> Result < Option < DetectedChat > >
+  fn send_telegram_raw (client : & Client , token : & str , chat_id : & str , text : & str) -> Result < () >
+  fn send_verification_card (config : & TayoriConfig , bot_username : & str) -> Result < () >
+  fn send_alert (config : & TayoriConfig , text : & str) -> Result < () >
+  fn send_card (config : & TayoriConfig , card : & CardPayload) -> Result < () >
+  ```
 
-### AI & Agent Integration (`src/ai.rs`)
+### `src/infra.rs` (Role: infra, Lines: 7)
+- **Responsibility**: Core infra logic in src/infra.rs
 
-#### `src/ai.rs` (Role: AI Agent Formatter & Stdin Pipe, Lines: ~149)
-- **Responsibility**: Formats specialized cards for agent approval (`ask`, `ask_interactive`), task completion (`done`), and piped stdin (`pipe`).
-- **Public Functions**:
-  - `pub fn ask(config: &TayoriConfig, question: &str, title: Option<&str>) -> Result<()>`
-  - `pub fn ask_interactive(config: &TayoriConfig, question: &str, title: Option<&str>, timeout_secs: u64) -> Result<ApprovalDecision>`
-  - `pub fn done(config: &TayoriConfig, summary: &str, title: Option<&str>) -> Result<()>`
-  - `pub fn alert(config: &TayoriConfig, message: &str, title: Option<&str>, level: AlertLevel) -> Result<()>`
-  - `pub fn pipe(config: &TayoriConfig, title: Option<&str>, level: AlertLevel) -> Result<()>`
+### `src/lib.rs` (Role: general, Lines: 100)
+- **Responsibility**: Core general logic in src/lib.rs
+- **Imports**: pub use domain :: { AlertLevel , AudioStripPayload , CardPayload , TayoriConfig } , pub use error :: { Result , TayoriError } 
+- **Types & Enums**:
+  ```rust
+  pub struct TayoriClient
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  const fn new (config : TayoriConfig) -> Self
+  fn load () -> Result < Self >
+  const fn config (& self) -> & TayoriConfig
+  fn ask (& self , question : & str , title : Option < & str >) -> Result < () >
+  fn done (& self , summary : & str , title : Option < & str >) -> Result < () >
+  fn alert (& self , message : & str , title : Option < & str > , level : AlertLevel) -> Result < () >
+  fn send_card (& self , card : & CardPayload) -> Result < () >
+  fn send_raw (& self , text : & str) -> Result < () >
+  fn ask_approval (question : & str) -> Result < () >
+  fn notify_done (summary : & str) -> Result < () >
+  fn send_alert (message : & str) -> Result < () >
+  ```
 
-### CLI Subsystem (`src/cli/`)
-
-#### `src/cli/args.rs` (Role: Clap CLI Definitions, Lines: ~154)
-- **Responsibility**: Declares `Cli` parser and `Commands` enum (`Ask(AskArgs)`, `Done`, `Alert`, `Send`, `Pipe`, `Boot`, `Login`, `Power`, `BatteryWatch`, `Serve`, `InstallHooks`, `AudioStrip`, `Config`).
-- **Types**: `pub struct AskArgs { question, title, interactive, timeout }`, `pub struct ConfigArgs { token, chat_id, no_test }`.
-
-#### `src/cli/wizard.rs` (Role: Interactive Setup Wizard, Lines: ~245)
-- **Responsibility**: Guides user through bot token verification via `getMe`, interactive message polling for Chat ID via `getUpdates`, test card dispatch, and saving configuration.
-- **Public Functions**: `pub fn run_wizard(args: ConfigArgs) -> Result<(), Box<dyn std::error::Error>>`.
+### `src/main.rs` (Role: general, Lines: 229)
+- **Responsibility**: Core general logic in src/main.rs
+- **Imports**: use clap :: Parser , use colored :: Colorize , use std :: process :: ExitCode , use tayori :: cli :: args :: { AskArgs , AudioStripArgs , Commands , LoginArgs } , use tayori :: cli :: Cli , use tayori :: domain :: { AlertLevel , ApprovalDecision , AudioStripPayload , TayoriConfig } , use tayori :: infra :: system :: LoginOptions , use tayori :: { ai , infra } 
 
 ## 4. Execution Lifecycle Trace
-1. CLI entrypoint invokes `main()`.
-2. Parses CLI flags with Clap, extracting overrides (`--token`, `--chat-id`).
-3. Loads `TayoriConfig` through priority cascade.
-4. Executes matching handler (`ai::*`, `infra::*`).
-5. Dispatches payload to Telegram Bot API with HTML escaping.
+1. **Startup**: Entrypoint parses CLI flags & dispatches command.
+2. **Execution**: Core domain logic processes inputs and evaluates rules.
+3. **Persistence / I/O**: Domain logic calls infra for disk/terminal I/O.
+4. **Exit**: Graceful termination with standard exit codes.
+
+## 5. Build, Test & Lint Gates (Not Runtime Verification)
+```bash
+cargo build --release --target x86_64-unknown-linux-gnu
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings && cargo fmt --check
+# Gates only; verify changed behavior by running the app/binary/UI.
+```

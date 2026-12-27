@@ -75,12 +75,8 @@ fn handle_ask(
         "  {} Approval card dispatched to Telegram. Awaiting mobile response…",
         "▶".cyan().bold()
     );
-    let decision = ai::ask_interactive(
-        config,
-        &args.question,
-        args.title.as_deref(),
-        args.timeout,
-    )?;
+    let decision =
+        ai::ask_interactive(config, &args.question, args.title.as_deref(), args.timeout)?;
 
     match decision {
         ApprovalDecision::Approved => {
@@ -108,55 +104,82 @@ fn handle_ask(
     }
 }
 
+fn send_alert_cmd(
+    config: &TayoriConfig,
+    message: &str,
+    title: Option<&str>,
+    level: &str,
+    default_level: AlertLevel,
+    notice: &str,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let lvl = level.parse::<AlertLevel>().unwrap_or(default_level);
+    ai::alert(config, message, title, lvl)?;
+    println!("  {} {notice}", "✔".green().bold());
+    Ok(ExitCode::SUCCESS)
+}
+
+fn send_pipe_cmd(
+    config: &TayoriConfig,
+    title: Option<&str>,
+    level: &str,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let lvl = level.parse::<AlertLevel>().unwrap_or(AlertLevel::Info);
+    ai::pipe(config, title, lvl)?;
+    println!("  {} Piped input sent to Telegram", "✔".green().bold());
+    Ok(ExitCode::SUCCESS)
+}
+
+fn handle_done_cmd(
+    config: &TayoriConfig,
+    summary: &str,
+    title: Option<&str>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    ai::done(config, summary, title)?;
+    println!(
+        "  {} Completion notice sent to Telegram",
+        "✔".green().bold()
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 fn handle_message_command(
     cmd: Commands,
     config: &TayoriConfig,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
     match cmd {
         Commands::Ask(ref args) => handle_ask(config, args),
-        Commands::Done { summary, title } => {
-            ai::done(config, &summary, title.as_deref())?;
-            println!(
-                "  {} Completion notice sent to Telegram",
-                "✔".green().bold()
-            );
-            Ok(ExitCode::SUCCESS)
-        }
+        Commands::Done { summary, title } => handle_done_cmd(config, &summary, title.as_deref()),
         Commands::Alert {
             message,
             title,
             level,
-        } => {
-            let lvl = level.parse::<AlertLevel>().unwrap_or(AlertLevel::Error);
-            ai::alert(config, &message, title.as_deref(), lvl)?;
-            println!("  {} Alert sent to Telegram", "✔".green().bold());
-            Ok(ExitCode::SUCCESS)
-        }
+        } => send_alert_cmd(
+            config,
+            &message,
+            title.as_deref(),
+            &level,
+            AlertLevel::Error,
+            "Alert sent to Telegram",
+        ),
         Commands::Send {
             message,
             title,
             level,
-        } => {
-            let lvl = level.parse::<AlertLevel>().unwrap_or(AlertLevel::Info);
-            ai::alert(config, &message, title.as_deref(), lvl)?;
-            println!("  {} Notification sent to Telegram", "✔".green().bold());
-            Ok(ExitCode::SUCCESS)
-        }
-        Commands::Pipe { title, level } => {
-            let lvl = level.parse::<AlertLevel>().unwrap_or(AlertLevel::Info);
-            ai::pipe(config, title.as_deref(), lvl)?;
-            println!("  {} Piped input sent to Telegram", "✔".green().bold());
-            Ok(ExitCode::SUCCESS)
-        }
+        } => send_alert_cmd(
+            config,
+            &message,
+            title.as_deref(),
+            &level,
+            AlertLevel::Info,
+            "Notification sent to Telegram",
+        ),
+        Commands::Pipe { title, level } => send_pipe_cmd(config, title.as_deref(), &level),
         Commands::Boot => {
             infra::system::send_boot_notification(config)?;
             println!("  {} Boot alert sent to Telegram", "✔".green().bold());
             Ok(ExitCode::SUCCESS)
         }
-        Commands::Login(args) => {
-            handle_login(config, args)?;
-            Ok(ExitCode::SUCCESS)
-        }
+        Commands::Login(args) => handle_login(config, args).map(|()| ExitCode::SUCCESS),
         Commands::Power { status } => {
             infra::power::send_power_event(config, &status)?;
             println!(
@@ -165,10 +188,7 @@ fn handle_message_command(
             );
             Ok(ExitCode::SUCCESS)
         }
-        Commands::AudioStrip(args) => {
-            handle_audio_strip(config, args)?;
-            Ok(ExitCode::SUCCESS)
-        }
+        Commands::AudioStrip(args) => handle_audio_strip(config, args).map(|()| ExitCode::SUCCESS),
         Commands::InstallHooks
         | Commands::Serve { .. }
         | Commands::BatteryWatch
