@@ -1,6 +1,6 @@
 <div align="center">
 
-# ✉️ 便り (tayori) ✨
+# 便り (tayori)
 ### *Aesthetic Telegram notifications and agent alert CLI & crate*
 
 [![Latest Release](https://img.shields.io/github/v/release/Praveensenpai/tayori?style=for-the-badge&color=89b4fa)](https://github.com/Praveensenpai/tayori/releases)
@@ -13,7 +13,7 @@ An ultra-lightweight, zero-dependency, pure-Rust Telegram notification utility a
 
 <br>
 
-[⚡ Quick Install](#-quick-start) • [✨ Features](#-key-features) • [🔄 Architecture](#-system-architecture) • [🤖 AI Agent Usage](#-ai-agent-workflows) • [💻 CLI Commands](#-cli-reference) • [🦀 Rust Crate](#-rust-crate-integration)
+[Quick Install](#-quick-start) • [Features](#-key-features) • [Architecture](#-system-architecture) • [AI Agent Usage](#-ai-agent-workflows) • [CLI Commands](#-cli-reference) • [Rust Crate](#-rust-crate-integration)
 
 </div>
 
@@ -25,7 +25,7 @@ An ultra-lightweight, zero-dependency, pure-Rust Telegram notification utility a
 
 ---
 
-## 🔄 System Architecture
+## System Architecture
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
@@ -59,9 +59,9 @@ An ultra-lightweight, zero-dependency, pure-Rust Telegram notification utility a
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### 🪄 One-Liner Magic (Recommended)
+### One-Liner Magic (Recommended)
 
 Install `tayori` in seconds. The installer automatically detects your architecture (`x86_64` & `aarch64`), installs optional agent skills, and launches the interactive Telegram setup wizard to verify bot connectivity:
 
@@ -77,7 +77,7 @@ tayori config
 
 <br>
 
-### 🛠️ Building From Source
+### Building From Source
 
 ```bash
 git clone https://github.com/Praveensenpai/tayori.git
@@ -88,30 +88,30 @@ install -Dm 755 target/release/tayori ~/.local/bin/tayori
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 | Feature | Description |
 |---|---|
-| **🤖 AI Agent Approval Alerts** | Special `tayori ask` cards for AI agents pausing at critical decision points, ensuring you never miss a review while away. |
-| **✨ Milestone & Task Notices** | Clean `tayori done` cards highlighting completion status, execution time, and summary logs. |
-| **🛡️ Safe HTML Sanitization** | Automatic escaping of raw characters (`&`, `<`, `>`, `"`) to guarantee zero `HTTP 400 Bad Request` Telegram drops. |
-| **📟 Stdin Log Pipe Stream** | Pipe compiler outputs or CI logs directly to Telegram with `... \| tayori pipe --title "Build Status"`. |
-| **🔐 Security & Login Hooks** | Automated SSH / PAM session alerts with intelligent IP deduplication to prevent alert storms. |
-| **🔋 Battery & Power Watcher** | Low-battery threshold alerts and AC plug/unplug hardware events via Linux sysfs and udev. |
-| **🌐 Embedded Webhook Server** | Built-in HTTP listener (`:9119`) accepting standard JSON payloads (`/notify`, `/alert`) from scripts and `curl`. |
-| **🦀 First-Class Rust Crate** | Import `tayori` directly into your Rust projects as a lightweight library dependency. |
+| **AI Agent Approval Alerts**| Special `tayori ask` cards for AI agents pausing at critical decision points, ensuring you never miss a review while away. |
+| **Milestone & Task Notices**| Clean `tayori done` cards highlighting completion status, execution time, and summary logs. |
+| **Safe HTML Sanitization**| Automatic escaping of raw characters (`&`, `<`, `>`, `"`) to guarantee zero `HTTP 400 Bad Request` Telegram drops. |
+| **Stdin Log Pipe Stream**| Pipe compiler outputs or CI logs directly to Telegram with `... \| tayori pipe --title "Build Status"`. |
+| **Security & Login Hooks**| Automated SSH / PAM session alerts with intelligent IP deduplication to prevent alert storms. |
+| **Battery & Power Watcher**| Low-battery threshold alerts and AC plug/unplug hardware events via Linux sysfs and udev. |
+| **Embedded Webhook Server**| Built-in HTTP listener (`:9119`) accepting standard JSON payloads (`/notify`, `/alert`) from scripts and `curl`. |
+| **First-Class Rust Crate**| Import `tayori` directly into your Rust projects as a lightweight library dependency. |
 
 ---
 
-## 🤖 AI Agent Workflows
+## AI Agent Workflows
 
 When pairing with AI agents (Antigravity, Claude Code, Cursor, Aider):
 
 ### 1. Two-Way Interactive Approval via Mobile (`-i` / `--interactive`)
 
-Blocks execution and awaits operator confirmation via Telegram inline buttons (`[✅ Approve]`, `[❌ Reject]`).
-- **Exit 0**: Operator tapped `[✅ Approve]`
-- **Exit 1**: Operator tapped `[❌ Reject]`
+Blocks execution and awaits operator confirmation via Telegram inline buttons (`[Approve]`, `[Reject]`).
+- **Exit 0**: Operator tapped `[Approve]`
+- **Exit 1**: Operator tapped `[Reject]`
 - **Exit 2**: Request timed out (`--timeout <SECS>`, default: 300s)
 
 ```bash
@@ -145,7 +145,7 @@ cargo test 2>&1 | tayori pipe --title "Test Suite"
 
 ---
 
-## 💻 CLI Reference
+## CLI Reference
 
 ```bash
 # General alerts
@@ -178,7 +178,7 @@ tayori config --token "BOT_TOKEN" --chat-id "CHAT_ID"
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
 `tayori` provides an interactive setup wizard (`tayori config`) that validates your token with Telegram, auto-detects your Chat ID when you send a message, and delivers a verification card.
 
@@ -200,7 +200,7 @@ Configuration cascade order:
 
 ---
 
-## 🦀 Rust Crate Integration
+## Rust Crate Integration
 
 `tayori` can be included as a library dependency in your Rust codebases:
 
@@ -227,7 +227,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ---
 
-## 📜 License
+## License
 
 Licensed under the [MIT License](LICENSE).  
-Crafted with 🦀 by Praveen Senpai ([@Praveensenpai](https://github.com/Praveensenpai)).
+Crafted with by Praveen Senpai ([@Praveensenpai](https://github.com/Praveensenpai)).
