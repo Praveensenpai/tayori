@@ -1,6 +1,6 @@
 [package]
 name = "tayori"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 authors = ["Praveensenpai <pvnt20@gmail.com>"]
 description = "Aesthetic Telegram notifications and agent alert CLI & crate"

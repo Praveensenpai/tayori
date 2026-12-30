@@ -86,12 +86,7 @@ fn prompt_token(existing: Option<&TayoriConfig>) -> Result<String, io::Error> {
 
     let prompt_label = existing.map_or_else(
         || "  Enter Bot Token: ".to_string(),
-        |c| {
-            format!(
-                "  Enter Bot Token [current: {}…]: ",
-                c.bot_token.chars().take(8).collect::<String>()
-            )
-        },
+        |_| "  Enter Bot Token [current: configured]: ".to_string(),
     );
 
     print!("{prompt_label}");

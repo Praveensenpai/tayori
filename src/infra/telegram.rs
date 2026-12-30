@@ -1,5 +1,5 @@
 use crate::domain::{CardPayload, TayoriConfig};
-use crate::error::{Result, TayoriError};
+use crate::error::{redact_token, Result, TayoriError};
 use reqwest::blocking::Client;
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -74,7 +74,7 @@ pub fn verify_bot_token(token: &str) -> Result<BotInfo> {
     let resp = client.get(&url).send()?;
     if !resp.status().is_success() {
         let status = resp.status().as_u16();
-        let body = resp.text().unwrap_or_default();
+        let body = redact_token(&resp.text().unwrap_or_default(), token);
         return Err(TayoriError::Telegram {
             status,
             message: format!("Token validation failed: {body}"),
@@ -177,7 +177,7 @@ pub fn send_telegram_raw(client: &Client, token: &str, chat_id: &str, text: &str
     let resp = client.post(&url).form(&params).send()?;
     if !resp.status().is_success() {
         let status = resp.status().as_u16();
-        let body = resp.text().unwrap_or_default();
+        let body = redact_token(&resp.text().unwrap_or_default(), token);
         return Err(TayoriError::Telegram {
             status,
             message: body,

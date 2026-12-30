@@ -2,12 +2,22 @@ use crate::error::{Result, TayoriError};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TayoriConfig {
     pub bot_token: String,
     pub chat_id: String,
     #[serde(default = "default_cooldown")]
     pub session_cooldown_mins: u64,
+}
+
+impl std::fmt::Debug for TayoriConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TayoriConfig")
+            .field("bot_token", &"[REDACTED]")
+            .field("chat_id", &self.chat_id)
+            .field("session_cooldown_mins", &self.session_cooldown_mins)
+            .finish()
+    }
 }
 
 const fn default_cooldown() -> u64 {

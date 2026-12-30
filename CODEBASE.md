@@ -27,7 +27,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn pipe (config : & TayoriConfig , title : Option < & str > , level : AlertLevel) -> Result < () >
   ```
 
-### `src/cli/args.rs` (Role: cli, Lines: 160)
+### `src/cli/args.rs` (Role: cli, Lines: 182)
 - **Responsibility**: Core cli logic in src/cli/args.rs
 - **Imports**: use clap :: { Args , Parser , Subcommand } 
 - **Types & Enums**:
@@ -40,7 +40,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   pub struct AudioStripArgs
   ```
 
-### `src/cli/wizard.rs` (Role: cli, Lines: 245)
+### `src/cli/wizard.rs` (Role: cli, Lines: 240)
 - **Responsibility**: Core cli logic in src/cli/wizard.rs
 - **Imports**: use crate :: cli :: args :: ConfigArgs , use crate :: domain :: TayoriConfig , use crate :: infra :: telegram :: { fetch_latest_chat , send_verification_card , verify_bot_token , BotInfo , } , use colored :: Colorize , use std :: io :: { self , Write } , use std :: thread , use std :: time :: Duration 
 - **Public Functions & Signatures**:
@@ -52,7 +52,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core cli logic in src/cli.rs
 - **Imports**: pub use args :: { Cli , Commands } 
 
-### `src/domain/config.rs` (Role: domain, Lines: 142)
+### `src/domain/config.rs` (Role: domain, Lines: 152)
 - **Responsibility**: Core domain logic in src/domain/config.rs
 - **Imports**: use crate :: error :: { Result , TayoriError } , use serde :: { Deserialize , Serialize } , use std :: path :: { Path , PathBuf } 
 - **Types & Enums**:
@@ -86,17 +86,22 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core domain logic in src/domain.rs
 - **Imports**: pub use config :: TayoriConfig , pub use models :: { AlertLevel , ApprovalDecision , AudioStripPayload , CardPayload } 
 
-### `src/error.rs` (Role: general, Lines: 61)
+### `src/error.rs` (Role: general, Lines: 147)
 - **Responsibility**: Core general logic in src/error.rs
 - **Imports**: use std :: fmt 
 - **Types & Enums**:
   ```rust
   pub enum TayoriError
   ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn redact_secrets (input : & str) -> String
+  fn redact_token (input : & str , token : & str) -> String
+  ```
 
 ### `src/infra/approval.rs` (Role: infra, Lines: 321)
 - **Responsibility**: Core infra logic in src/infra/approval.rs
-- **Imports**: use crate :: domain :: { ApprovalDecision , CardPayload , TayoriConfig } , use crate :: error :: { Result , TayoriError } , use crate :: infra :: telegram :: format_card , use reqwest :: blocking :: Client , use serde_json :: json , use std :: time :: { Duration , Instant } 
+- **Imports**: use crate :: domain :: { ApprovalDecision , CardPayload , TayoriConfig } , use crate :: error :: { redact_token , Result , TayoriError } , use crate :: infra :: telegram :: format_card , use reqwest :: blocking :: Client , use serde_json :: json , use std :: time :: { Duration , Instant } 
 - **Types & Enums**:
   ```rust
   pub struct ApprovalContext
@@ -161,7 +166,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ### `src/infra/telegram.rs` (Role: infra, Lines: 282)
 - **Responsibility**: Core infra logic in src/infra/telegram.rs
-- **Imports**: use crate :: domain :: { CardPayload , TayoriConfig } , use crate :: error :: { Result , TayoriError } , use reqwest :: blocking :: Client , use std :: fmt :: Write as _ , use std :: time :: Duration 
+- **Imports**: use crate :: domain :: { CardPayload , TayoriConfig } , use crate :: error :: { redact_token , Result , TayoriError } , use reqwest :: blocking :: Client , use std :: fmt :: Write as _ , use std :: time :: Duration 
 - **Types & Enums**:
   ```rust
   pub struct BotInfo

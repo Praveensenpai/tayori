@@ -1,6 +1,6 @@
 use clap::{Args, Parser, Subcommand};
 
-#[derive(Parser, Debug)]
+#[derive(Parser)]
 #[command(
     name = "tayori",
     about = "便り (tayori) — Aesthetic Telegram notifications and agent alert CLI",
@@ -15,6 +15,17 @@ pub struct Cli {
 
     #[command(subcommand)]
     pub command: Commands,
+}
+
+impl std::fmt::Debug for Cli {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let token_repr = self.token.as_ref().map(|_| "[REDACTED]");
+        f.debug_struct("Cli")
+            .field("token", &token_repr)
+            .field("chat_id", &self.chat_id)
+            .field("command", &self.command)
+            .finish()
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -110,7 +121,7 @@ pub struct AskArgs {
     pub timeout: u64,
 }
 
-#[derive(Args, Debug, Clone, Default)]
+#[derive(Args, Clone, Default)]
 pub struct ConfigArgs {
     /// Telegram bot token (skips prompt if provided)
     #[arg(long)]
@@ -123,6 +134,17 @@ pub struct ConfigArgs {
     /// Skip dispatching test verification message
     #[arg(long)]
     pub no_test: bool,
+}
+
+impl std::fmt::Debug for ConfigArgs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let token_repr = self.token.as_ref().map(|_| "[REDACTED]");
+        f.debug_struct("ConfigArgs")
+            .field("token", &token_repr)
+            .field("chat_id", &self.chat_id)
+            .field("no_test", &self.no_test)
+            .finish()
+    }
 }
 
 #[derive(Args, Debug, Clone)]

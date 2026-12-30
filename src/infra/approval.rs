@@ -1,5 +1,5 @@
 use crate::domain::{ApprovalDecision, CardPayload, TayoriConfig};
-use crate::error::{Result, TayoriError};
+use crate::error::{redact_token, Result, TayoriError};
 use crate::infra::telegram::format_card;
 use reqwest::blocking::Client;
 use serde_json::json;
@@ -80,7 +80,7 @@ pub fn send_card_with_keyboard(
     let resp = client.post(&url).json(&payload).send()?;
     if !resp.status().is_success() {
         let status = resp.status().as_u16();
-        let message = resp.text().unwrap_or_default();
+        let message = redact_token(&resp.text().unwrap_or_default(), &config.bot_token);
         return Err(TayoriError::Telegram { status, message });
     }
 
