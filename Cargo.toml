@@ -29,14 +29,6 @@ toml = "0.8"
 anyhow = "1.0"
 colored = "2.1"
 libc = "0.2"
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 4
-panic = "abort"
-strip = true
-
 [lints.rust]
 unused = "deny"
 dead_code = "deny"
@@ -49,3 +41,15 @@ cognitive_complexity = "warn"
 too_many_arguments = "deny"
 unwrap_used = "deny"
 expect_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+opt-level = "s"
+panic = "abort"
