@@ -1,4 +1,12 @@
-mod self_update;
+const UPDATE: koushin::UpdateConfig = koushin::UpdateConfig::new(
+    "Praveensenpai/tayori",
+    "tayori",
+    env!("CARGO_PKG_VERSION"),
+    "TAYORI_NO_UPDATE_CHECK",
+)
+.with_preferred_asset(koushin::PreferredAsset::linux_x86_64(
+    "tayori-x86_64-unknown-linux-gnu.tar.gz",
+));
 
 use clap::Parser;
 use colored::Colorize;
@@ -18,10 +26,10 @@ fn main() -> ExitCode {
     let update_rx = if skip_check {
         None
     } else {
-        self_update::spawn_background_check()
+        koushin::spawn_background_check(&UPDATE)
     };
     let result = run(cli);
-    self_update::report_if_ready(update_rx);
+    koushin::report_if_ready(&UPDATE, update_rx);
     match result {
         Ok(code) => code,
         Err(e) => {
@@ -47,7 +55,8 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
     }
 
     if let Commands::Update { yes } = cli.command {
-        self_update::run_update_cli(yes).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+        koushin::run_update_cli(&UPDATE, yes)
+            .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
         return Ok(ExitCode::SUCCESS);
     }
 

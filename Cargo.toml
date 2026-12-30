@@ -1,6 +1,6 @@
 [package]
 name = "tayori"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 authors = ["Praveensenpai <pvnt20@gmail.com>"]
 description = "Aesthetic Telegram notifications and agent alert CLI & crate"
@@ -20,6 +20,7 @@ name = "tayori"
 path = "src/main.rs"
 
 [dependencies]
+koushin = { git = "https://github.com/Praveensenpai/koushin.git", tag = "v0.1.0" }
 clap = { version = "4.5", features = ["derive"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
