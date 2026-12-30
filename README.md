@@ -1,110 +1,73 @@
 <div align="center">
 
-# Tayori · 便り
+# tayori
 
-Get a Telegram message when a task finishes or needs your approval.
+**Send clean Telegram notifications, alerts, and interactive approval requests straight from your terminal or scripts.**
 
-[![Download](https://img.shields.io/badge/Download-89b4fa?style=flat&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/tayori/releases/latest) [![Get help](https://img.shields.io/badge/Get_help-cba6f7?style=flat&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/tayori/issues)
+[![Download Latest](https://img.shields.io/badge/Download-Latest_Release-89b4fa?style=for-the-badge&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/tayori/releases/latest)
+[![Quick Start](https://img.shields.io/badge/Quick_Start-Install-a6e3a1?style=for-the-badge&logo=linux&logoColor=1e1e2e)](#quick-start)
+[![Usage](https://img.shields.io/badge/Usage-Commands-cba6f7?style=for-the-badge&logo=telegram&logoColor=1e1e2e)](#usage)
+[![Report Issue](https://img.shields.io/badge/Support-Issues-f38ba8?style=for-the-badge&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/tayori/issues)
+
+![Release](https://img.shields.io/github/v/release/Praveensenpai/tayori?style=flat-square&color=cba6f7)
+![Platform](https://img.shields.io/badge/Platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
+![License](https://img.shields.io/badge/License-MIT-89b4fa?style=flat-square)
 
 </div>
 
-## Get started
+---
 
-Create a Telegram bot with [BotFather](https://t.me/BotFather). Keep the bot token private.
+## <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23cba6f7" width="18" height="18" align="absmiddle" /> Features
+
+| | Feature | What it does |
+| :---: | :--- | :--- |
+| <img src="https://api.iconify.design/lucide/check-circle.svg?color=%23a6e3a1" width="16" height="16" /> | **Phone Approvals** | Pause scripts or AI tasks until you tap Approve or Reject in Telegram. |
+| <img src="https://api.iconify.design/lucide/bell-ring.svg?color=%2389b4fa" width="16" height="16" /> | **Clean Alert Cards** | Send completion notices, warnings, and piped logs without formatting breaks. |
+| <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23f9e2af" width="16" height="16" /> | **Token Protection** | Hides bot tokens and credentials from errors, logs, and debug output. |
+| <img src="https://api.iconify.design/lucide/battery-charging.svg?color=%23cba6f7" width="16" height="16" /> | **System Events** | Optional boot, SSH login, battery alerts, and a local webhook listener. |
+
+---
+
+## <img src="https://api.iconify.design/lucide/download.svg?color=%2389b4fa" width="18" height="18" align="absmiddle" /> Quick Start
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/tayori/main/install.sh | bash
 ```
 
-## Try it out
-
-Run `tayori config` to connect your bot. Send yourself a test message with `tayori done "Backup finished"`.
-
-To wait for a reply, use `tayori ask -i "Start the next backup?"`.
-
-<details>
-<summary>Commands</summary>
+Configure and update anytime:
 
 ```bash
-# General alerts
-tayori send "Server disk usage reached 85%" --title "Disk Alert" --level warn
-
-# System boot notification (retries up to 5 times until network is online)
-tayori boot
-
-# PAM / SSH security alert
-tayori login --user "neko" --ip "192.168.1.50" --service "sshd" --tty "pts/1"
-
-# Power event from udev
-tayori power --status plugged
-
-# Continuous battery watcher daemon
-tayori battery-watch
-
-# Local webhook HTTP listener
-tayori serve --port 9119
-
-# Install systemd boot units and PAM hooks
-tayori install-hooks
-
-# Interactive Telegram setup wizard
 tayori config
-
-# Non-interactive configuration with test dispatch
-tayori config --token "BOT_TOKEN" --chat-id "CHAT_ID"
+tayori update
 ```
-
-</details>
 
 <details>
-<summary>Settings</summary>
+<summary>Build from source</summary>
 
-`tayori` provides an interactive setup wizard (`tayori config`) that validates your token with Telegram, auto-detects your Chat ID when you send a message, and delivers a verification card.
-
-Configuration cascade order:
-
-1. **CLI Flags**: `--token <TOKEN>` and `--chat-id <ID>`
-2. **Environment Variables**:
-   - `TAYORI_BOT_TOKEN` (or `TELEGRAM_BOT_TOKEN`)
-   - `TAYORI_CHAT_ID` (or `TELEGRAM_CHAT_ID`)
-3. **Config File (`~/.config/tayori/config.toml`)**:
-   ```toml
-   [telegram]
-   bot_token = "123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
-   chat_id = "987654321"
-   session_cooldown_mins = 30
-   ```
-4. **Interactive Setup Wizard**: Run `tayori config` to auto-generate this file.
-5. **Fallback Config**: Automatically inspects `~/.config/ryoiki/config.toml` for seamless plug-and-play migration.
-
-</details>
-
-<details>
-<summary>Use Tayori in a Rust project</summary>
-
-`tayori` can be included as a library dependency in your Rust codebases:
-
-```toml
-[dependencies]
-tayori = { git = "https://github.com/Praveensenpai/tayori.git" }
-```
-
-```rust
-use tayori::{TayoriClient, AlertLevel};
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = TayoriClient::load()?;
-
-    // Ask for human-in-the-loop approval
-    client.ask("Ready to publish release tag v0.1.0?", Some("Release Manager"))?;
-
-    // Notify task completion
-    client.done("Build & testing succeeded!", None)?;
-
-    Ok(())
-}
+```bash
+git clone https://github.com/Praveensenpai/tayori.git
+cd tayori && cargo build --release
+install -Dm 755 target/release/tayori ~/.local/bin/tayori
 ```
 
 </details>
 
-[License](LICENSE)
+---
+
+## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23a6e3a1" width="18" height="18" align="absmiddle" /> Usage
+
+```bash
+tayori ask -i "Deploy update?"               # Wait for Approve/Reject tap
+tayori done "Backup finished cleanly."       # Send completion card
+tayori alert "Disk usage at 90%" --level warn# Send warning card
+cargo test 2>&1 | tayori pipe --title "Tests"# Forward command output
+tayori serve --port 9119                     # Start local webhook listener
+```
+
+Interactive `ask -i` exits `0` on Approve, `1` on Reject, and `2` on timeout.
+
+---
+
+## License
+
+MIT License · [Praveensenpai](https://github.com/Praveensenpai)
